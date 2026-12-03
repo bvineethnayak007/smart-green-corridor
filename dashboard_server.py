@@ -165,9 +165,11 @@ async def ws_handler(websocket):
 
 async def main():
     server = LiveCorridorServer()
-    async with websockets.serve(ws_handler, "localhost", 8765):
+    async with websockets.serve(ws_handler, "0.0.0.0", 8765):
         print("Live WebSocket Telemetry Server running on ws://localhost:8765")
-        await server.sim_loop()
+        while True:
+            server = LiveCorridorServer()
+            await server.sim_loop()
 
 if __name__ == "__main__":
     asyncio.run(main())

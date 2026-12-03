@@ -3,31 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <title>Urban Mobility Digital Twin — 3D RL & MQTT Preemption</title>
-  <script src="https://cloudflare.com"></script>
-  <script src="https://jsdelivr.net"></script>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; background: #060913; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
-    .topbar { position: fixed; top: 0; left: 0; right: 0; height: 56px; background: rgba(10, 15, 28, 0.88); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(56, 189, 248, 0.2); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; z-index: 10; }
+    .topbar { position: fixed; top: 0; left: 0; right: 0; height: 56px; background: rgba(10, 15, 28, 0.92); border-bottom: 1px solid rgba(56, 189, 248, 0.25); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; z-index: 10; }
     .brand { display: flex; align-items: center; gap: 12px; }
     .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 12px #38bdf8; }
     .brand h1 { font-size: 15px; font-weight: 600; margin: 0; color: #f8fafc; }
     .brand span { font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 1px; }
     .metrics { display: flex; gap: 12px; align-items: center; }
-    .metric-pill { background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(148, 163, 184, 0.2); padding: 5px 12px; border-radius: 6px; font-size: 12px; font-family: monospace; }
+    .metric-pill { background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(148, 163, 184, 0.25); padding: 5px 12px; border-radius: 6px; font-size: 12px; font-family: monospace; }
     .metric-pill strong { color: #38bdf8; }
     .sidebar { position: fixed; top: 72px; right: 20px; width: 330px; display: flex; flex-direction: column; gap: 12px; z-index: 10; }
-    .panel { background: rgba(10, 15, 28, 0.85); backdrop-filter: blur(14px); border: 1px solid rgba(148, 163, 184, 0.16); border-radius: 10px; padding: 14px 16px; }
+    .panel { background: rgba(10, 15, 28, 0.88); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; padding: 14px 16px; }
     .panel-title { font-size: 11px; text-transform: uppercase; letter-spacing: 1.1px; color: #94a3b8; margin-bottom: 10px; display: flex; justify-content: space-between; }
-    .junc-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 6px; background: rgba(30, 41, 59, 0.5); margin-bottom: 6px; border-left: 3px solid #38bdf8; font-size: 12.5px; }
-    .junc-row.preempt { border-left-color: #ef4444; background: rgba(127, 29, 29, 0.35); }
-    .tag { font-size: 10px; font-family: monospace; padding: 2px 6px; border-radius: 4px; background: rgba(56, 189, 248, 0.15); color: #7dd3fc; }
-    .tag.preempt { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
+    .junc-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 6px; background: rgba(30, 41, 59, 0.6); margin-bottom: 6px; border-left: 3px solid #38bdf8; font-size: 12.5px; }
+    .junc-row.preempt { border-left-color: #ef4444; background: rgba(127, 29, 29, 0.4); }
+    .tag { font-size: 10px; font-family: monospace; padding: 2px 6px; border-radius: 4px; background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+    .tag.preempt { background: rgba(239, 68, 68, 0.3); color: #fca5a5; }
     .log-stream { font-family: monospace; font-size: 11px; color: #cbd5e1; line-height: 1.55; max-height: 140px; overflow-y: auto; }
-    .cam-controls { position: fixed; bottom: 20px; left: 20px; z-index: 10; display: flex; gap: 8px; }
-    button { background: rgba(15, 23, 42, 0.9); color: #e2e8f0; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px; padding: 8px 14px; font-size: 12px; cursor: pointer; }
-    button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
-    .alert-toast { position: fixed; top: 72px; left: 20px; z-index: 10; background: rgba(127, 29, 29, 0.92); border: 1px solid #ef4444; padding: 10px 16px; border-radius: 8px; font-size: 12.5px; font-weight: 600; display: none; }
+    .alert-toast { position: fixed; top: 72px; left: 20px; z-index: 10; background: rgba(127, 29, 29, 0.94); border: 1px solid #ef4444; padding: 10px 16px; border-radius: 8px; font-size: 12.5px; font-weight: 600; display: none; }
+    canvas { display: block; width: 100vw; height: 100vh; }
   </style>
 </head>
 <body>
@@ -43,173 +39,132 @@
   <div class="alert-toast" id="amb-banner">🚑 PRIORITY PREEMPTION ACTIVE — SEGMENT: <span id="amb-road"></span></div>
   <div class="sidebar">
     <div class="panel"><div class="panel-title"><span>Corridor Signal Controllers</span><span>DQN / MQTT</span></div><div id="junctions"></div></div>
-    <div class="panel"><div class="panel-title"><span>Telemetry & Event Bus</span><span>LIVE</span></div><div class="log-stream" id="logs">Waiting for ws://localhost:8765...</div></div>
+    <div class="panel"><div class="panel-title"><span>Telemetry & Event Bus</span><span>LIVE STREAM</span></div><div class="log-stream" id="logs">Syncing with simulation engine...</div></div>
   </div>
-  <div class="cam-controls">
-    <button id="btn-iso" class="active" onclick="setCameraMode('iso')">3D Isometric</button>
-    <button id="btn-corridor" onclick="setCameraMode('corridor')">Corridor Low-Angle</button>
-    <button id="btn-amb" onclick="setCameraMode('amb')">Track Ambulance</button>
-  </div>
+  <canvas id="isoCanvas"></canvas>
   <script>
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x060913);
-    scene.fog = new THREE.FogExp2(0x060913, 0.0012);
+    const canvas = document.getElementById("isoCanvas");
+    const ctx = canvas.getContext("2d");
+    let W, H;
+    function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+    window.addEventListener("resize", resize);
+    resize();
 
-    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 3000);
-    camera.position.set(250, 380, 620);
+    let rotAngle = 0.65, zoom = 0.85, dragging = false, lastX = 0;
+    canvas.addEventListener("mousedown", e => { dragging = true; lastX = e.clientX; });
+    window.addEventListener("mouseup", () => dragging = false);
+    window.addEventListener("mousemove", e => { if (dragging) { rotAngle += (e.clientX - lastX) * 0.008; lastX = e.clientX; } });
+    canvas.addEventListener("wheel", e => { zoom = Math.max(0.45, Math.min(1.6, zoom - e.deltaY * 0.0008)); });
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(window.devicePixelRatio);
-    document.body.appendChild(renderer.domElement);
+    // True 3D Isometric Projection
+    function project(x, y, z) {
+      const cx = x - 250, cz = (500 - y) - 250;
+      const rx = cx * Math.cos(rotAngle) - cz * Math.sin(rotAngle);
+      const rz = cx * Math.sin(rotAngle) + cz * Math.cos(rotAngle);
+      const sx = (W * 0.43) + rx * zoom * 1.15;
+      const sy = (H * 0.56) + (rz * 0.55 - z * 0.95) * zoom;
+      return [sx, sy];
+    }
 
-    const controls = new THREE.OrbitControls(camera, renderer.domElement);
-    controls.target.set(250, 0, 250);
-    controls.enableDamping = true;
-    controls.maxPolarAngle = Math.PI / 2.1;
-
-    scene.add(new THREE.AmbientLight(0x94a3b8, 0.65));
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
-    dirLight.position.set(300, 500, 200);
-    scene.add(dirLight);
-
-    const gridHelper = new THREE.GridHelper(900, 45, 0x1e293b, 0x0f172a);
-    gridHelper.position.set(250, -0.5, 250);
-    scene.add(gridHelper);
-
-    const roadMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
-    const corridorMat = new THREE.MeshStandardMaterial({ color: 0x162e29, roughness: 0.75 });
-    const lineMat = new THREE.MeshBasicMaterial({ color: 0x64748b });
-
-    [0, 250, 500].forEach(pos => {
-      const ewRoad = new THREE.Mesh(new THREE.BoxGeometry(560, 0.6, 18), pos === 250 ? corridorMat : roadMat);
-      ewRoad.position.set(250, 0, 500 - pos);
-      scene.add(ewRoad);
-      const ewLine = new THREE.Mesh(new THREE.BoxGeometry(550, 0.7, 0.5), lineMat);
-      ewLine.position.set(250, 0.05, 500 - pos);
-      scene.add(ewLine);
-
-      const nsRoad = new THREE.Mesh(new THREE.BoxGeometry(18, 0.6, 560), roadMat);
-      nsRoad.position.set(pos, 0, 250);
-      scene.add(nsRoad);
-      const nsLine = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 550), lineMat);
-      nsLine.position.set(pos, 0.05, 250);
-      scene.add(nsLine);
-    });
-
-    const blockMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x091122, roughness: 0.2, metalness: 0.8, transparent: true, opacity: 0.85 });
-    const wireMat = new THREE.LineBasicMaterial({ color: 0x1e3a5f, transparent: true, opacity: 0.5 });
-
-    [125, 375].forEach(bx => {
-      [125, 375].forEach(bz => {
-        for (let i = 0; i < 4; i++) {
-          const ox = bx + (i % 2 === 0 ? -45 : 45);
-          const oz = bz + (i < 2 ? -45 : 45);
-          const h = 25 + ((ox * oz) % 55);
-          const geo = new THREE.BoxGeometry(65, h, 65);
-          const mesh = new THREE.Mesh(geo, blockMat);
-          mesh.position.set(ox, h / 2, oz);
-          mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), wireMat));
-          scene.add(mesh);
-        }
+    function drawBox3D(x, y, w, d, h, topCol, sideCol, strokeCol) {
+      const hw = w / 2, hd = d / 2;
+      const b1 = project(x - hw, y - hd, 0), b2 = project(x + hw, y - hd, 0), b3 = project(x + hw, y + hd, 0), b4 = project(x - hw, y + hd, 0);
+      const t1 = project(x - hw, y - hd, h), t2 = project(x + hw, y - hd, h), t3 = project(x + hw, y + hd, h), t4 = project(x - hw, y + hd, h);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = strokeCol || "rgba(56,189,248,0.22)";
+      // Sides
+      [[b1,b2,t2,t1],[b2,b3,t3,t2],[b3,b4,t4,t3],[b4,b1,t1,t4]].forEach(pts => {
+        ctx.fillStyle = sideCol;
+        ctx.beginPath(); ctx.moveTo(...pts[0]); pts.slice(1).forEach(p => ctx.lineTo(...p)); ctx.closePath(); ctx.fill(); ctx.stroke();
       });
-    });
-
-    const signalMeshes = {};
-    function getOrCreateSignal(id, x, y) {
-      if (signalMeshes[id]) return signalMeshes[id];
-      const group = new THREE.Group();
-      group.position.set(x, 0, 500 - y);
-      const ewOrb = new THREE.Mesh(new THREE.SphereGeometry(3.2, 16, 16), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
-      ewOrb.position.set(0, 12, 0);
-      group.add(ewOrb);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 12), new THREE.MeshStandardMaterial({ color: 0x475569 }));
-      pole.position.set(0, 6, 0);
-      group.add(pole);
-      scene.add(group);
-      signalMeshes[id] = { group, ewOrb };
-      return signalMeshes[id];
+      // Roof
+      ctx.fillStyle = topCol;
+      ctx.beginPath(); ctx.moveTo(...t1); ctx.lineTo(...t2); ctx.lineTo(...t3); ctx.lineTo(...t4); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
 
-    const vehicleMeshes = {};
-    const carGeo = new THREE.BoxGeometry(3.4, 2.2, 6.2);
-    const carMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, emissiveIntensity: 0.5 });
-    const ambGeo = new THREE.BoxGeometry(4.0, 3.0, 7.8);
-    const ambMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xef4444, emissiveIntensity: 0.85 });
+    let latestData = { step: 0, broker_alive: false, ambulance_road: null, junctions: {}, vehicles: [], events: [] };
 
-    let latestAmbPos = null;
-    let cameraMode = "iso";
+    function renderLoop() {
+      ctx.fillStyle = "#060913";
+      ctx.fillRect(0, 0, W, H);
 
-    function setCameraMode(mode) {
-      cameraMode = mode;
-      document.querySelectorAll(".cam-controls button").forEach(b => b.classList.remove("active"));
-      document.getElementById("btn-" + mode).classList.add("active");
-      if (mode === "iso") { camera.position.set(250, 380, 620); controls.target.set(250, 0, 250); }
-      else if (mode === "corridor") { camera.position.set(-40, 85, 295); controls.target.set(260, 0, 250); }
-    }
+      // Ground Plate
+      drawBox3D(250, 250, 620, 620, 1, "#0b1222", "#070b16", "#1e293b");
 
-    function animate() {
-      requestAnimationFrame(animate);
-      if (cameraMode === "amb" && latestAmbPos) {
-        camera.position.lerp(new THREE.Vector3(latestAmbPos.x - 45, 55, latestAmbPos.z + 55), 0.08);
-        controls.target.lerp(new THREE.Vector3(latestAmbPos.x, 0, latestAmbPos.z), 0.12);
+      // Roads (3x3 Grid)
+      [0, 250, 500].forEach(p => {
+        drawBox3D(250, p, 560, 22, 1.5, p === 250 ? "#13352c" : "#1e293b", "#0f172a", "#334155");
+        drawBox3D(p, 250, 22, 560, 1.5, "#1e293b", "#0f172a", "#334155");
+      });
+
+      // 3D City Towers
+      [[125,125,52],[375,125,68],[125,375,60],[375,375,46]].forEach(([bx, by, bh]) => {
+        drawBox3D(bx - 42, by - 42, 65, 65, bh, "#13203b", "#0b1326", "rgba(56,189,248,0.25)");
+        drawBox3D(bx + 42, by + 42, 65, 65, bh * 0.75, "#111c33", "#091020", "rgba(56,189,248,0.2)");
+      });
+
+      // 3D Signal Beacons
+      for (const [id, info] of Object.entries(latestData.junctions || {})) {
+        const pre = info.mode.includes("PREEMPT");
+        const col = pre ? "#38bdf8" : (info.phase === "EW-GREEN" ? "#22c55e" : "#f59e0b");
+        drawBox3D(info.x, info.y, 4, 4, 24, col, "#334155", col);
+        const [sx, sy] = project(info.x, info.y, 28);
+        ctx.fillStyle = col;
+        ctx.shadowColor = col; ctx.shadowBlur = 16;
+        ctx.beginPath(); ctx.arc(sx, sy, 5 * zoom, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 11px monospace";
+        ctx.fillText(id, sx + 8, sy + 4);
       }
-      controls.update();
-      renderer.render(scene, camera);
-    }
-    animate();
 
-    function connectWS() {
-      const ws = new WebSocket("ws://localhost:8765");
-      ws.onmessage = (event) => {
-        const data = JSON.parse(event.data);
+      // 3D Vehicles & Ambulance
+      for (const v of (latestData.vehicles || [])) {
+        if (v.is_amb) {
+          drawBox3D(v.x, v.y, 10, 10, 7, "#ffffff", "#ef4444", "#fca5a5");
+          const [ax, ay] = project(v.x, v.y, 12);
+          ctx.fillStyle = "#ef4444"; ctx.shadowColor = "#ef4444"; ctx.shadowBlur = 18;
+          ctx.beginPath(); ctx.arc(ax, ay, 6 * zoom, 0, Math.PI * 2); ctx.fill();
+          ctx.shadowBlur = 0;
+        } else {
+          drawBox3D(v.x, v.y, 7, 7, 4.5, "#38bdf8", "#0284c7", "#7dd3fc");
+        }
+      }
+
+      requestAnimationFrame(renderLoop);
+    }
+    renderLoop();
+
+    setInterval(async () => {
+      try {
+        const res = await fetch("/state");
+        const data = await res.json();
+        latestData = data;
         document.getElementById("step").innerText = `${data.step}s`;
         document.getElementById("veh-count").innerText = data.vehicles.length;
-        const brokerEl = document.getElementById("broker");
-        brokerEl.innerText = data.broker_alive ? "ONLINE (QoS 1)" : "FAIL-SAFE";
-        brokerEl.style.color = data.broker_alive ? "#4ade80" : "#f87171";
+        const b = document.getElementById("broker");
+        b.innerText = data.broker_alive ? "ONLINE (QoS 1)" : "FAIL-SAFE";
+        b.style.color = data.broker_alive ? "#4ade80" : "#f87171";
 
         const banner = document.getElementById("amb-banner");
         banner.style.display = data.ambulance_road ? "block" : "none";
         if (data.ambulance_road) document.getElementById("amb-road").innerText = data.ambulance_road;
 
-        const container = document.getElementById("junctions");
-        container.innerHTML = "";
-        let totalHalted = 0, jCount = 0;
-
-        for (const [id, info] of Object.entries(data.junctions)) {
-          const sig = getOrCreateSignal(id, info.x, info.y);
-          const isPreempt = info.mode.includes("PREEMPT");
-          sig.ewOrb.material.color.setHex(isPreempt ? 0x38bdf8 : (info.phase === "EW-GREEN" ? 0x22c55e : 0xf59e0b));
-          totalHalted += info.halted;
-          jCount++;
+        const box = document.getElementById("junctions");
+        box.innerHTML = "";
+        let halted = 0, cnt = 0;
+        for (const [id, info] of Object.entries(data.junctions || {})) {
+          const pre = info.mode.includes("PREEMPT");
+          halted += info.halted; cnt++;
           if (info.is_corridor) {
-            container.innerHTML += `<div class="junc-row ${isPreempt ? "preempt" : ""}"><div><strong>Node ${id}</strong><div style="font-size:11px;color:#94a3b8;">${info.phase} • Queue: ${info.halted}</div></div><span class="tag ${isPreempt ? "preempt" : ""}">${info.mode}</span></div>`;
+            box.innerHTML += `<div class="junc-row ${pre ? "preempt" : ""}"><div><strong>Node ${id}</strong><div style="font-size:11px;color:#94a3b8;">${info.phase} • Queue: ${info.halted}</div></div><span class="tag ${pre ? "preempt" : ""}">${info.mode}</span></div>`;
           }
         }
-        document.getElementById("avg-queue").innerText = jCount ? (totalHalted / jCount).toFixed(1) : "0.0";
-
-        const activeIds = new Set();
-        latestAmbPos = null;
-        for (const v of data.vehicles) {
-          activeIds.add(v.id);
-          let mesh = vehicleMeshes[v.id];
-          if (!mesh) { mesh = new THREE.Mesh(v.is_amb ? ambGeo : carGeo, v.is_amb ? ambMat : carMat); scene.add(mesh); vehicleMeshes[v.id] = mesh; }
-          const vz = 500 - v.y;
-          mesh.position.set(v.x, v.is_amb ? 1.8 : 1.3, vz);
-          mesh.rotation.y = (-v.angle * Math.PI) / 180;
-          if (v.is_amb) latestAmbPos = { x: v.x, z: vz };
-        }
-        for (const id of Object.keys(vehicleMeshes)) {
-          if (!activeIds.has(id)) { scene.remove(vehicleMeshes[id]); delete vehicleMeshes[id]; }
-        }
+        document.getElementById("avg-queue").innerText = cnt ? (halted / cnt).toFixed(1) : "0.0";
         if (data.events && data.events.length) {
           document.getElementById("logs").innerHTML = data.events.slice().reverse().map(e => `<div style="border-bottom:1px solid #1e293b;padding:3px 0;">${e}</div>`).join("");
         }
-      };
-      ws.onclose = () => setTimeout(connectWS, 1500);
-    }
-    connectWS();
+      } catch (e) {}
+    }, 100);
   </script>
 </body>
 </html>
