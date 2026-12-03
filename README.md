@@ -45,7 +45,6 @@ An end-to-end urban traffic optimization, emergency vehicle preemption, and 3D D
 
 ## 🚀 Quickstart
 
-### 1. First-Time Setup (Clone & Install Dependencies)
 ```bash
 git clone https://github.com
 cd smart-green-corridor
@@ -53,7 +52,7 @@ python3 -m venv venv && source venv/bin/activate
 pip install eclipse-sumo traci sumolib numpy tensorflow paho-mqtt websockets
 ```
 
-### 2. Launch the 3D Digital Twin & Live Simulation
+### 1. Launch the 3D Digital Twin & Live Simulation
 ```bash
 cd ~/smart-green-corridor
 source venv/bin/activate
