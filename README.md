@@ -45,15 +45,20 @@ An end-to-end urban traffic optimization, emergency vehicle preemption, and 3D D
 
 ## 🚀 Quickstart
 
+### 1. First-Time Setup (Clone & Install Dependencies)
 ```bash
-# 1. Start local Mosquitto MQTT broker
-brew services start mosquitto
-
-# 2. Activate virtual environment & install dependencies
+git clone https://github.com
+cd smart-green-corridor
 python3 -m venv venv && source venv/bin/activate
 pip install eclipse-sumo traci sumolib numpy tensorflow paho-mqtt websockets
-
-# 3. Launch the 3D Digital Twin & Simulation Server
-python3 serve_3d.py
-# Open http://localhost:8080/dashboard.html in your browser
 ```
+
+### 2. Launch the 3D Digital Twin & Live Simulation
+```bash
+cd ~/smart-green-corridor
+source venv/bin/activate
+brew services restart mosquitto
+lsof -ti :8080 | xargs kill -9 2>/dev/null
+python3 -u serve_3d.py & sleep 3 && open "http://localhost:8080/dashboard.html" && fg
+```
+
