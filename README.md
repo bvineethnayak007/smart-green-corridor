@@ -46,7 +46,7 @@ An end-to-end urban traffic optimization, emergency vehicle preemption, and 3D D
 ## 🚀 Quickstart
 
 ```bash
-git clone https://github.com
+git clone https://github.com/bvineethnayak007/smart-green-corridor.git
 cd smart-green-corridor
 python3 -m venv venv && source venv/bin/activate
 pip install eclipse-sumo traci sumolib numpy tensorflow paho-mqtt websockets
